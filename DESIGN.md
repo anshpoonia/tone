@@ -220,6 +220,15 @@ as pointing a video camera at its own monitor; it gives trails and "infinite tun
    brightness = energy) seen through a **gravitational lensing** approximation
    (rays bent by `~1/r`), with a photon ring that flares on onsets.
 
+5. **DUNES** – the calm scene: a sky gradient with a wandering sun, stars once it's dark,
+   thin clouds, a luminous ribbon across the sky drawn by a slowly-smoothed spectrum (the room's
+   sound as a melody line), motes rising off the sand, and five parallax dune layers. Each layer
+   "hears" a different band (near dunes the bass, far dunes the treble), is lit by which side faces
+   the sun, catches rim light on its crest, and fades into haze with distance.
+
+Calm moods use soft post-processing (no glitch, flashes or scanlines, gentle bloom); dystopian moods
+keep the corrupted-terminal look. The auto-director stays inside the mood family you picked.
+
 An **auto-director** wanders between scenes and atmospheres every few minutes, biased by
 mood (loud room → more aggressive scenes), so it can be left running all evening.
 
@@ -229,6 +238,9 @@ mood (loud room → more aggressive scenes), so it can be left running all eveni
 
 | Atmosphere | Sound | Palette |
 |---|---|---|
+| **GOLDEN DRIFT** *(calm)* | soft triangle pads, kalimba notes, warm wind, dream an octave up | violet / rose / gold / cream |
+| **BLUE HOUR** *(calm)* | wide pads, soft FM chimes, faint cluster shimmer | navy / blue / pink / ice |
+| **FIRST LIGHT** *(calm)* | pads + additive organ, kalimba, Lydian leaning | periwinkle / pink / peach / ivory |
 | **NEON RAIN** | CS-80 pads, rain, Karplus glints, wide reverb | magenta / cyan / amber on black |
 | **DEEP DESERT** | throat + overtone whistle, sub, wind, distorted hits | ochre / burnt orange / spice-blue accent |
 | **DREAM COLLAPSE** | heavy dream layer, Shepard–Risset, BRAAAM | steel blue / gold |

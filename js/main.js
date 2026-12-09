@@ -1,11 +1,11 @@
 // The brain: listens, sees, decides, plays, shows.
 import { Engine } from './engine.js';
-import { Pad, Sub, Throat, Shepard, Cluster, Organ, Weather, Tone, bell, pluck, braam, tick, heartbeat, VOWEL_NAMES } from './voices.js';
+import { Pad, Sub, Throat, Shepard, Cluster, Organ, Weather, Tone, bell, pluck, kalimba, braam, tick, heartbeat, VOWEL_NAMES } from './voices.js';
 import { Listener } from './analysis.js';
 import { Dream } from './dream.js';
 import { Camera } from './camera.js';
 import { Visuals, SCENES } from './visuals.js';
-import { ATMOS, LAYERS } from './presets.js';
+import { ATMOS, LAYERS, FX } from './presets.js';
 import { buildDrawer, HUD } from './ui.js';
 import { NOTE_NAMES, MODES, modeFromValence, scaleNotes, scalePCs, chordFromDegree, hueToPitchClass, clamp, lerp } from './theory.js';
 
@@ -16,13 +16,15 @@ const toneHz = (v) => 60 * Math.pow(50, v);
 
 const state = {
   mic: true, camera: false, volume: 0.8, sensitivity: 1,
-  atmos: 'NEON RAIN', autoDirector: true, complement: 0.8, responsiveness: 0.7, key: 'auto', mode: 'auto',
+  atmos: 'GOLDEN DRIFT', family: 'calm', autoDirector: true, complement: 0.8, responsiveness: 0.7, key: 'auto', mode: 'auto',
   stretch: 12, dreamPitch: '0', tune: 0.6, freeze: false,
   reverb: 10, wet: 0.9,
   tone: false, toneLog: 0.38, plate: 'square', chaos: 1,
-  scene: 'auto', trails: 1, warp: 1, bloom: 1, glitch: 0.6,
+  scene: 'auto', trails: 1, warp: 1, bloom: 1, glitch: 1, telemetry: false,
 };
 for (const k of LAYERS) state['mix_' + k] = 1;
+// ?mute starts silent (handy while working); everything else still runs
+if (new URLSearchParams(location.search).has('mute')) state.volume = 0;
 
 const B = {
   t: 0, arousal: 0.3, valence: -0.1, walkA: 0, walkV: 0,
@@ -32,6 +34,7 @@ const B = {
   nextPulse: 0, braamCool: 10, glintCool: 0, vowelT: 0, overT: 0, overIdx: 0,
   scene: 'cymatics', sceneT: 0, sceneDur: 80, atmosT: 0, atmosDur: 420,
   pal: null, palFrom: null, palTo: null, palT: 1, status: 'BOOTING',
+  fx: { ...FX.calm },
 };
 
 let E, L, V, D, C, hud, drawer, micGain, micSrc, micStream, dreamAttached = false;
@@ -111,6 +114,8 @@ function applyAtmos(name, instant = false) {
   E.setDelayTime(A.delay);
   drawer && drawer.set('stretch', A.stretch); state.stretch = A.stretch;
   drawer && drawer.set('dreamPitch', String(A.dreamPitch)); state.dreamPitch = String(A.dreamPitch);
+  drawer && drawer.set('tune', A.tune); state.tune = A.tune;
+  document.body.dataset.theme = A.family;
   if (instant || B.keySrc === 'preset') { B.root = A.root; B.keySrc = 'preset'; }
   B.valence = lerp(B.valence, A.bias, 0.5);
   B.palFrom = B.pal ? B.pal.slice() : A.palette.slice();
@@ -119,7 +124,11 @@ function applyAtmos(name, instant = false) {
   document.documentElement.style.setProperty('--accent', A.palette[3]);
   document.documentElement.style.setProperty('--accent2', A.palette[2]);
   B.chordT = 999;
-  if (!A.scenes.includes(B.scene) && state.scene === 'auto') B.scene = A.scenes[0];
+  if ((instant || !A.scenes.includes(B.scene)) && state.scene === 'auto') { B.scene = A.scenes[0]; B.sceneT = 0; }
+}
+
+function familyPool() {
+  return Object.keys(ATMOS).filter((k) => state.family === 'all' || ATMOS[k].family === state.family);
 }
 
 // ---------------- harmony ----------------
@@ -144,17 +153,22 @@ function nextChord() {
   B.chordName = ROMAN[B.degree];
 }
 
-function glint(vel, pan = Math.random() * 1.6 - 0.8, lo = 70, hi = 96) {
+function glint(vel, pan = Math.random() * 1.6 - 0.8) {
+  const A = ATMOS[state.atmos];
+  const [lo, hi] = A.glintRange;
   const notes = B.scale.filter((m) => m >= lo && m <= hi);
   if (!notes.length) return;
-  const fn = ATMOS[state.atmos].glint === 'bell' ? bell : pluck;
+  const m = pick(notes);
   B.lastGlintT = B.t;
-  fn(E, glintBus.in, pick(notes), vel, pan);
+  if (A.glint === 'bell') bell(E, glintBus.in, m, vel, pan);
+  else if (A.glint === 'chime') bell(E, glintBus.in, m, vel * 0.7, pan, E.now, 0.55);
+  else if (A.glint === 'kalimba') kalimba(E, glintBus.in, m, vel, pan);
+  else pluck(E, glintBus.in, m, vel, pan);
 }
 function fireBraam() {
   braam(E, braamBus.in, B.root + 36, 1);
   B.braamCool = 30;
-  if (V) { V.flash = 1.2; V.glitchPulse = 1; }
+  if (V) { V.flash = 1.2 * B.fx.flash; V.glitchPulse = B.fx.glitch; }
 }
 
 // ---------------- the control loop (keeps running in background tabs) ----------------
@@ -234,7 +248,7 @@ function brainTick() {
   if (cf && cf.motion > 0.2 && Math.random() < dt * cf.motion * 3) {
     const notes = B.scale.filter((m) => m >= 55 && m <= 91);
     const m = notes[Math.floor((1 - cf.my) * (notes.length - 1))];
-    if (m) pluck(E, glintBus.in, m, 0.3 + cf.motion * 0.5, cf.mx * 1.6 - 0.8);
+    if (m) (A.family === 'calm' ? kalimba : pluck)(E, glintBus.in, m, 0.3 + cf.motion * 0.5, cf.mx * 1.6 - 0.8);
   }
   B.braamCool -= dt;
   if (A.braam && f.onsetPulse > 0.85 && f.level > 0.45 && B.braamCool <= 0) fireBraam();
@@ -275,7 +289,8 @@ function brainTick() {
       B.sceneT = 0; B.sceneDur = 50 + Math.random() * 90 * (1.2 - B.arousal);
     }
     if (B.atmosT > B.atmosDur) {
-      applyAtmos(pick(Object.keys(ATMOS).filter((k) => k !== state.atmos)));
+      const pool = familyPool().filter((k) => k !== state.atmos);
+      if (pool.length) applyAtmos(pick(pool));
       B.atmosT = 0; B.atmosDur = 300 + Math.random() * 360;
     }
   }
@@ -296,10 +311,13 @@ function frame(ts) {
     B.palT = Math.min(1, B.palT + dt / 5);
     B.pal = B.palTo.map((c, i) => hexLerp(B.palFrom[i], c, B.palT));
   }
+  const fxT = FX[ATMOS[state.atmos].family];
+  for (const k in fxT) B.fx[k] += (fxT[k] - B.fx[k]) * Math.min(1, dt / 2);
   if (V) {
     V.setPalette(B.pal);
     Object.assign(V.p, {
-      scene: B.scene, trails: state.trails, warp: state.warp, bloom: state.bloom, glitch: state.glitch,
+      scene: B.scene, trails: state.trails, warp: state.warp, bloom: state.bloom * B.fx.bloom,
+      glitch: state.glitch * B.fx.glitch, ca: B.fx.ca, grain: B.fx.grain, scan: B.fx.scan, flashAmt: B.fx.flash, bg: 1 - B.fx.scan, exposure: B.fx.exposure, bloomLo: B.fx.bloomLo,
       plate: state.plate === 'circle' ? 1 : 0, chaos: state.chaos,
     });
     const peaks = state.tone ? [{ hz: toneHz(state.toneLog), a: 1 }] : L.f.peaks;
@@ -312,23 +330,34 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 
+function moodPhrase(f, calm) {
+  if (!micSrc && !C.ready) return calm ? 'playing for no one in particular' : 'NO INPUT // SELF-GENERATING';
+  if (B.duck > 0.15) return calm ? 'voices nearby · stepping back' : 'VOICES DETECTED // RECEDING';
+  if (B.swell > 0.2) return calm ? 'a quiet moment · filling it in' : 'SILENCE // FILLING THE VOID';
+  if (f.onset > 0.5) return calm ? 'something stirred' : 'TRANSIENT // ANSWERING';
+  if (D.activity > 0.5 && f.level < 0.1) return calm ? 'dreaming of what was said' : 'REPLAYING MEMORY ×' + state.stretch;
+  if (f.level > 0.15) return calm ? 'listening' : 'SIGNAL ACQUIRED';
+  return calm ? 'the room is still' : 'MONITORING';
+}
+
 function updateHud() {
-  const f = L.f, A = ATMOS[state.atmos];
-  const sceneLine = B.scene === 'cymatics'
-    ? `SCENE <b>CYMATICS</b> · ${state.plate} plate · mode <b>${V ? V.modeLabel : ''}</b>${state.tone ? ` · TONE ${Math.round(toneHz(state.toneLog))} Hz` : ''}`
-    : `SCENE <b>${B.scene.toUpperCase()}</b>`;
-  hud.update({
-    status: B.status, atmos: state.atmos, blurb: A.blurb,
-    key: `${NOTE_NAMES[B.root]} ${B.mode.toUpperCase()}`, keySrc: state.key === 'auto' ? B.keySrc : 'manual', chord: B.chordName,
-    db: f.db.toFixed(0), floor: f.floor === null ? '—' : f.floor.toFixed(0), level: f.level,
-    speech: f.speech, mod: f.modDepth.toFixed(1), duck: B.duck > 0.15 ? 'ducking under voices' : (B.swell > 0.2 ? 'filling the silence' : 'listening'),
-    arousal: B.arousal, valence: B.valence,
-    centroid: Math.round(f.centroid), flat: f.flatness.toFixed(2), beta: f.beta.toFixed(2),
-    sceneLine,
-    cam: C.ready ? `${Math.round(C.f.hue)}° → ${NOTE_NAMES[hueToPitchClass(C.f.hue)]} · motion ${C.f.motion.toFixed(2)}` : '',
-    dream: dreamAttached ? `×${state.freeze ? '∞' : state.stretch} · ${D.activity > 0.5 ? 'dreaming of the room' : 'waiting for sound'}` : 'no mic',
-  });
-  hud.drawChroma(f.chroma, B.root, scalePCs(B.root, B.mode));
+  const f = L.f, A = ATMOS[state.atmos], calm = A.family === 'calm';
+  const info = {
+    calm, atmos: state.atmos, blurb: A.blurb,
+    key: NOTE_NAMES[B.root], mode: B.mode, chord: B.chordName,
+    phrase: moodPhrase(f, calm), scene: B.scene,
+    level: f.level, speech: f.speech, arousal: B.arousal, valence: B.valence,
+    tone: state.tone ? Math.round(toneHz(state.toneLog)) : 0,
+    telemetry: state.telemetry ? [
+      `room ${f.db.toFixed(0)} dB (floor ${f.floor === null ? '—' : f.floor.toFixed(0)}) · speech mod ${f.modDepth.toFixed(1)} dB`,
+      `centroid ${Math.round(f.centroid)} Hz · flatness ${f.flatness.toFixed(2)} · self-leak β ${f.beta.toFixed(2)}`,
+      `key ${state.key === 'auto' ? B.keySrc : 'manual'} · ${B.scene === 'cymatics' && V ? 'plate mode ' + V.modeLabel : 'scene ' + B.scene}`,
+      C.ready ? `eye ${Math.round(C.f.hue)}° → ${NOTE_NAMES[hueToPitchClass(C.f.hue)]} · motion ${C.f.motion.toFixed(2)}` : '',
+      dreamAttached ? `dream ×${state.freeze ? '∞' : state.stretch} · ${D.activity > 0.5 ? 'active' : 'waiting'}` : '',
+    ].filter(Boolean) : null,
+  };
+  hud.update(info);
+  hud.drawChroma(f.chroma, B.root, scalePCs(B.root, B.mode), calm);
 }
 
 // ---------------- controls ----------------
@@ -340,6 +369,7 @@ function schema() {
       r('sensitivity', 'Mic sensitivity', 0, 4, 0.01), r('volume', 'Master volume', 0, 1.2, 0.01),
     ] },
     { section: 'CHARACTER', items: [
+      { type: 'select', id: 'family', label: 'Mood', options: [['calm', 'calm'], ['cyber', 'dystopian'], ['all', 'everything']] },
       { type: 'select', id: 'atmos', label: 'Atmosphere', options: Object.keys(ATMOS) },
       { type: 'toggle', id: 'autoDirector', label: 'Auto-director' },
       r('complement', 'Mirror ↔ Complement', -1, 1, 0.01), r('responsiveness', 'Responsiveness', 0, 1, 0.01),
@@ -362,6 +392,7 @@ function schema() {
     { section: 'VISUALS', items: [
       { type: 'select', id: 'scene', label: 'Scene', options: ['auto', ...SCENES] },
       r('trails', 'Trails', 0, 1.25, 0.01), r('warp', 'Warp', 0, 4, 0.01), r('bloom', 'Bloom', 0, 3, 0.01), r('glitch', 'Glitch', 0, 2, 0.01),
+      { type: 'toggle', id: 'telemetry', label: 'Telemetry' },
     ] },
   ];
 }
@@ -374,6 +405,7 @@ function onChange(id, v) {
     case 'volume': E.ramp(E.master.gain, v, 0.2); break;
     case 'sensitivity': E.ramp(micGain.gain, v, 0.1); break;
     case 'atmos': applyAtmos(v); B.atmosT = 0; break;
+    case 'family': if (!familyPool().includes(state.atmos)) { applyAtmos(familyPool()[0]); B.atmosT = 0; } break;
     case 'reverb': clearTimeout(verbTimer); verbTimer = setTimeout(() => E.setReverb(v), 250); break;
     case 'wet': E.ramp(E.verbOut.gain, v, 0.3); break;
     case 'braam': fireBraam(); break;
@@ -387,18 +419,35 @@ addEventListener('keydown', (e) => {
   if (!E || e.target.tagName === 'SELECT' || e.metaKey || e.ctrlKey) return;
   const k = e.key.toLowerCase();
   const names = Object.keys(ATMOS);
-  if (k === 'd') document.body.classList.toggle('drawer-open');
-  else if (k === 'h') document.body.classList.toggle('hud-hidden');
+  const cycle = (list, cur) => list[(list.indexOf(cur) + 1) % list.length];
+  if (k === 'd') toggleDrawer();
   else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   else if (k === ' ') { e.preventDefault(); fireBraam(); }
   else if (k === 't') { drawer.set('tone', !state.tone); }
   else if (k >= '1' && k <= String(names.length)) { applyAtmos(names[+k - 1]); B.atmosT = 0; }
-  else if ('qwer'.includes(k) && k.length === 1) { const s = SCENES['qwer'.indexOf(k)]; drawer.set('scene', s); B.scene = s; }
+  else if (k === 'a') { applyAtmos(cycle(familyPool(), state.atmos)); B.atmosT = 0; }
+  else if (k === 's') { const sc = cycle(SCENES, B.scene); drawer.set('scene', sc); B.scene = sc; }
+  else if (k === 'escape') document.body.classList.remove('drawer-open');
 });
+
+function toggleDrawer() { document.body.classList.toggle('drawer-open'); }
+
+// hide the cursor and the menu button when the mouse rests (it's meant to be left running)
+let idleTimer;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), 2500);
+}
+addEventListener('mousemove', wake);
+addEventListener('pointerdown', wake);
 
 $('#go').addEventListener('click', () => {
   state.mic = $('#useMic').checked;
   state.camera = $('#useCam').checked;
+  state.family = document.querySelector('input[name=mood]:checked').value;
+  state.atmos = familyPool()[0];
+  wake();
   start().catch((err) => { console.error(err); $('#err').textContent = String(err); });
 });
-$('#drawerBtn').addEventListener('click', () => document.body.classList.toggle('drawer-open'));
+$('#drawerBtn').addEventListener('click', toggleDrawer);

@@ -48,42 +48,75 @@ export function buildDrawer(root, schema, state, onChange) {
   };
 }
 
-const bar = (v, n = 8) => {
-  const k = Math.max(0, Math.min(n, Math.round(v * n)));
-  return '▮'.repeat(k) + '▯'.repeat(n - k);
-};
+// HUD: only visible with the drawer open. Two looks: a glitchy terminal (dystopian moods)
+// and a quiet serif caption (calm moods). Raw numbers live behind the Telemetry toggle.
+const FIFTHS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5];
 
 export class HUD {
   constructor(el, chromaCanvas) {
     this.el = el;
     this.cv = chromaCanvas;
     this.cx = chromaCanvas.getContext('2d');
+    el.innerHTML = `
+      <div class="h-sys">SYS://ROOMTONE <span class="h-blink">▮</span></div>
+      <div class="h-title"></div>
+      <div class="h-blurb"></div>
+      <div class="h-phrase"></div>
+      <div class="h-key"></div>
+      <div class="h-meters"><span>IN</span><b class="m"><i class="m-in"></i></b><span>VOX</span><b class="m"><i class="m-sp"></i></b></div>
+      <div class="h-tele"></div>`;
+    this.n = {};
+    for (const k of ['title', 'blurb', 'phrase', 'key', 'tele']) this.n[k] = el.querySelector('.h-' + k);
+    this.mIn = el.querySelector('.m-in'); this.mSp = el.querySelector('.m-sp');
+    this.last = {};
+  }
+  put(k, text, animate = false) {
+    if (this.last[k] === text) return;
+    this.last[k] = text;
+    const n = this.n[k];
+    n.textContent = text;
+    n.dataset.text = text; // for the glitch layers
+    if (animate) { n.classList.remove('fresh'); void n.offsetWidth; n.classList.add('fresh'); }
   }
   update(i) {
-    this.el.innerHTML = `
-      <div class="t">ROOMTONE <span class="dim">// ${i.status}</span></div>
-      <div>ATMOS <b>${i.atmos}</b> <span class="dim">${i.blurb}</span></div>
-      <div>KEY <b>${i.key}</b> <span class="dim">${i.keySrc}</span> · CHORD <b>${i.chord}</b></div>
-      <div>ROOM <b>${i.db}</b> dB <span class="dim">floor ${i.floor}</span> · ${bar(i.level)}</div>
-      <div>SPEECH ${bar(i.speech)} <span class="dim">mod ${i.mod} dB · ${i.duck}</span></div>
-      <div>MOOD <span class="dim">arousal</span> ${bar(i.arousal, 6)} <span class="dim">valence</span> ${bar((i.valence + 1) / 2, 6)}</div>
-      <div>BRIGHT <b>${i.centroid}</b> Hz · FLAT ${i.flat} · SELF-LEAK β ${i.beta}</div>
-      <div>${i.sceneLine}</div>
-      ${i.cam ? `<div>EYE <span class="dim">hue</span> ${i.cam}</div>` : ''}
-      <div class="dim">DREAM ${i.dream}</div>`;
+    this.put('title', i.calm ? i.atmos.toLowerCase() : i.atmos, true);
+    this.put('blurb', i.blurb);
+    this.put('phrase', i.calm ? i.phrase : '> ' + i.phrase, true);
+    this.put('key', i.calm
+      ? `${i.key} ${i.mode}`
+      : `KEY ${i.key}·${i.mode.toUpperCase()}  //  CHORD ${i.chord}${i.tone ? `  //  TONE ${i.tone} HZ` : ''}  //  ${i.scene.toUpperCase()}`);
+    this.mIn.style.width = Math.round(i.level * 100) + '%';
+    this.mSp.style.width = Math.round(i.speech * 100) + '%';
+    const tele = i.telemetry ? i.telemetry.join('\n') : '';
+    if (this.last.tele !== tele) { this.last.tele = tele; this.n.tele.textContent = tele; }
   }
-  drawChroma(chroma, rootPc, pcs) {
+  drawChroma(chroma, rootPc, pcs, calm) {
     const c = this.cx, W = this.cv.width, H = this.cv.height;
     c.clearRect(0, 0, W, H);
     let mx = 1e-6; for (let k = 0; k < 12; k++) mx = Math.max(mx, chroma[k]);
+    if (calm) {
+      // twelve soft lights in circle-of-fifths order (Scriabin's colour wheel)
+      for (let j = 0; j < 12; j++) {
+        const k = FIFTHS[j], v = chroma[k] / mx;
+        const x = 12 + j * ((W - 24) / 11), y = H / 2;
+        const r = 2 + v * 7;
+        const g = c.createRadialGradient(x, y, 0, x, y, r * 2.6);
+        g.addColorStop(0, SCRIABIN[k]); g.addColorStop(1, 'rgba(0,0,0,0)');
+        c.globalAlpha = pcs.includes(k) ? 0.95 : 0.3;
+        c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2.6, 0, 7); c.fill();
+        if (k === rootPc) { c.globalAlpha = 0.9; c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.arc(x, y, r + 4, 0, 7); c.stroke(); }
+      }
+      c.globalAlpha = 1;
+      return;
+    }
     const bw = W / 12;
     for (let k = 0; k < 12; k++) {
       const v = chroma[k] / mx, h = Math.max(2, v * (H - 16));
-      c.globalAlpha = pcs.includes(k) ? 0.95 : 0.35;
+      c.globalAlpha = pcs.includes(k) ? 0.95 : 0.3;
       c.fillStyle = SCRIABIN[k];
-      c.fillRect(k * bw + 2, H - 14 - h, bw - 4, h);
+      for (let y = H - 14; y > H - 14 - h; y -= 4) c.fillRect(k * bw + 3, y - 3, bw - 6, 3); // segmented
       c.globalAlpha = 1;
-      c.fillStyle = k === rootPc ? '#fff' : 'rgba(255,255,255,.45)';
+      c.fillStyle = k === rootPc ? '#fff' : 'rgba(255,255,255,.4)';
       c.font = '9px ui-monospace, Menlo, monospace';
       c.textAlign = 'center';
       c.fillText(NOTE_NAMES[k], k * bw + bw / 2, H - 3);

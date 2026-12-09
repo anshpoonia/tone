@@ -2,10 +2,11 @@
 import { createGL, program, texture, target, bindTex, drawTo } from './gl.js';
 import * as SH from './shaders.js';
 
-export const SCENES = ['cymatics', 'pulsar', 'horizon', 'esper'];
+export const SCENES = ['dunes', 'cymatics', 'pulsar', 'horizon', 'esper'];
 
 // Feedback character per scene: [decay, zoom, rot, warp]
 const FEEL = {
+  dunes: [0.35, 1.0, 0.0, 0.0],
   cymatics: [0.78, 1.0, 0.0, 0.2],
   pulsar: [0.12, 1.0, 0.0, 0.0],
   horizon: [0.6, 1.0, 0.0, 0.1],
@@ -49,22 +50,24 @@ export class Visuals {
     this.P = {
       field: program(gl, SH.FS_FIELD), sand: program(gl, SH.FS_SAND), sandDraw: program(gl, SH.FS_SAND_DRAW, SH.VS_SAND),
       plate: program(gl, SH.FS_PLATE), pulsar: program(gl, SH.FS_PULSAR), horizon: program(gl, SH.FS_HORIZON),
-      esper: program(gl, SH.FS_ESPER), feedback: program(gl, SH.FS_FEEDBACK), bright: program(gl, SH.FS_BRIGHT),
+      esper: program(gl, SH.FS_ESPER), dunes: program(gl, SH.FS_DUNES), feedback: program(gl, SH.FS_FEEDBACK), bright: program(gl, SH.FS_BRIGHT),
       blur: program(gl, SH.FS_BLUR), post: program(gl, SH.FS_POST),
     };
     // particle state (needs float render targets)
-    this.S = 512;
+    this.S = 640; // 409,600 grains
     const S = this.S, init = new Float32Array(S * S * 4);
     for (let i = 0; i < S * S; i++) { init[i * 4] = Math.random() * 2 - 1; init[i * 4 + 1] = Math.random() * 2 - 1; }
     const st = { internal: gl.RGBA32F, format: gl.RGBA, type: gl.FLOAT, filter: gl.NEAREST };
     this.state = floatRT ? [target(gl, S, S, { ...st, data: init }), target(gl, S, S, st)] : null;
-    this.fieldRT = target(gl, 256, 256, { ...this.hdr, filter: gl.LINEAR });
+    this.fieldRT = target(gl, 384, 384, { ...this.hdr, filter: gl.LINEAR });
     this.specTex = texture(gl, 128, 1, { internal: gl.R16F, format: gl.RED, type: gl.FLOAT });
     this.histTex = texture(gl, 128, 64, { internal: gl.R16F, format: gl.RED, type: gl.FLOAT });
+    this.slowTex = texture(gl, 128, 1, { internal: gl.R16F, format: gl.RED, type: gl.FLOAT });
+    this.slow = new Float32Array(128); this.travel = 0;
     this.camTex = texture(gl, 2, 2);
     this.head = 0; this.histAcc = 0;
 
-    this.p = { scene: 'cymatics', trails: 1, warp: 1, bloom: 1, glitch: 0.6, ca: 1, grain: 0.06, plate: 0, chaos: 1, exposure: 1.1 };
+    this.p = { scene: 'dunes', trails: 1, warp: 1, bloom: 1, glitch: 0.6, ca: 1, grain: 0.06, scan: 1, flashAmt: 1, bg: 0, plate: 0, chaos: 1, exposure: 1.1 };
     this.palette = new Float32Array(12);
     this.setPalette(['#05040a', '#3a0ca3', '#f72585', '#4cc9f0']);
     this.plate = -1; this.setPlate(0);
@@ -88,7 +91,8 @@ export class Visuals {
   }
 
   resize() {
-    const gl = this.gl, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    // pixel budget (~2.1 MP): big fullscreen displays render a bit lower and get upscaled
+    const gl = this.gl, dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.1e6 / (innerWidth * innerHeight)));
     const w = (this.w = Math.max(2, Math.floor(innerWidth * dpr)));
     const h = (this.h = Math.max(2, Math.floor(innerHeight * dpr)));
     this.canvas.width = w; this.canvas.height = h;
@@ -134,6 +138,11 @@ export class Visuals {
     // spectrum + history textures
     gl.bindTexture(gl.TEXTURE_2D, this.specTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 1, gl.RED, gl.FLOAT, L.vis);
+    const ks = 1 - Math.exp(-dt / 0.8); // slow spectrum for things that should breathe, not twitch
+    for (let i = 0; i < 128; i++) this.slow[i] += (L.vis[i] - this.slow[i]) * ks;
+    gl.bindTexture(gl.TEXTURE_2D, this.slowTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 1, gl.RED, gl.FLOAT, this.slow);
+    this.travel += dt * (0.02 + 0.05 * f.energy);
     this.histAcc += dt;
     const rowDt = 1 / 22;
     while (this.histAcc > rowDt) {
@@ -142,7 +151,7 @@ export class Visuals {
       gl.bindTexture(gl.TEXTURE_2D, this.histTex);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, this.head, 128, 1, gl.RED, gl.FLOAT, L.vis);
     }
-    const res = [this.w, this.h];
+    const res = [this.w, this.h], aspect = this.w / this.h;
     const onset = f.onset;
     this.flash = Math.max(this.flash * Math.exp(-dt * 6), onset > 0.6 ? onset * 0.5 : 0);
     if (f.onsetPulse && f.onsetPulse > 0.4) this.glitchPulse = 1;
@@ -157,34 +166,39 @@ export class Visuals {
       this.setPlate(p.plate);
       this.updateModes(x.peaks, dt);
       drawTo(gl, this.fieldRT);
-      this.P.field.use({ modes: this.modeVec, plate: this.plate });
+      this.P.field.use({ modes: this.modeVec, plate: this.plate, aspect });
       this.quad();
       const energy = Math.min(1, f.energy * 1.4 + x.tone * 0.6);
-      const kick = p.chaos * (0.15 + 3.2 * energy * energy + onset * 2.5);
+      const kick = p.chaos * (0.06 + 1.7 * energy * energy + onset * 2.2);
       drawTo(gl, this.state[1]);
       this.P.sand.use({
         state: bindTex(gl, 0, this.state[0].tex), field: bindTex(gl, 1, this.fieldRT.tex),
-        time, dt: Math.min(dt, 1 / 30), kick, slide: 0.06 + 0.1 * energy, respawn: 0.0004 + onset * 0.004, plate: this.plate,
+        time, dt: Math.min(dt, 1 / 30), kick, slide: 0.12 + 0.12 * energy, respawn: 0.0003 + onset * 0.004, aspect,
       });
       this.quad();
       this.state.reverse();
-      const m = Math.min(this.w, this.h) * 0.92;
-      const scale = [m / this.w, m / this.h];
+      const scale = [1, 1]; // the plate is the whole screen
       drawTo(gl, this.sceneRT);
-      this.P.plate.use({ field: bindTex(gl, 0, this.fieldRT.tex), scale, plate: this.plate, glow: 0.12, energy, pal });
+      this.P.plate.use({ field: bindTex(gl, 0, this.fieldRT.tex), glow: 0.12, energy, bg: p.bg, pal });
       this.quad();
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       this.P.sandDraw.use({
         state: bindTex(gl, 0, this.state[0].tex), S: this.S, scale,
-        psize: Math.max(1, this.h / 900), gain: 0.06 * (this.h / 1000) + 0.02, pal,
+        psize: Math.max(1, this.h / 900), gain: 0.045 * (this.h / 1000) + 0.015, pal,
       });
       gl.drawArrays(gl.POINTS, 0, this.S * this.S);
       gl.disable(gl.BLEND);
     } else if (scene === 'pulsar') {
-      this.P.pulsar.use({ hist: bindTex(gl, 0, this.histTex), head: this.head, frac: this.histAcc / rowDt, energy: f.energy, onset, res, pal });
+      this.P.pulsar.use({ hist: bindTex(gl, 0, this.histTex), head: this.head, frac: this.histAcc / rowDt, energy: f.energy, onset, bg: p.bg, res, pal });
       this.quad();
     } else if (scene === 'horizon') {
       this.P.horizon.use({ spec: bindTex(gl, 0, this.specTex), time, energy: f.energy, bass: f.bass, onset, res, pal });
+      this.quad();
+    } else if (scene === 'dunes') {
+      this.P.dunes.use({
+        slow: bindTex(gl, 0, this.slowTex), time, energy: f.energy, bass: f.bass, high: f.high, onset,
+        travel: this.travel, res, pal,
+      });
       this.quad();
     } else if (scene === 'esper') {
       const cam = x.cam;
@@ -206,8 +220,9 @@ export class Visuals {
     drawTo(gl, this.fb[1]);
     this.P.feedback.use({
       scene: bindTex(gl, 0, this.sceneRT.tex), prev: bindTex(gl, 1, this.fb[0].tex),
-      decay, zoom: z0 + (p.warp - 1) * 0.004 + f.bass * 0.006 * p.warp, rot: r0 + 0.0015 * p.warp * Math.sin(time * 0.05),
+      decay, zoom: z0 + (p.warp - 1) * 0.004 + f.bass * 0.006 * p.warp * (scene === 'cymatics' ? 0.25 : 1), rot: r0 + 0.0015 * p.warp * Math.sin(time * 0.05),
       warp: w0 * p.warp * (1 + f.energy * 2), time, bass: f.bass, res, pal,
+      bg: scene === 'cymatics' || scene === 'pulsar' ? p.bg : 0, selfBase: scene === 'dunes' ? 1 : 0,
     });
     this.quad();
     this.fb.reverse();
@@ -215,7 +230,7 @@ export class Visuals {
     // bloom
     const [b0, b1] = this.bl;
     drawTo(gl, b0);
-    this.P.bright.use({ src: bindTex(gl, 0, this.fb[0].tex), texel: [1 / this.w, 1 / this.h], pal });
+    this.P.bright.use({ src: bindTex(gl, 0, this.fb[0].tex), texel: [1 / this.w, 1 / this.h], lo: p.bloomLo ?? 0.35, pal });
     this.quad();
     for (const s of [1, 2.5]) {
       drawTo(gl, b1);
@@ -229,7 +244,7 @@ export class Visuals {
     this.P.post.use({
       img: bindTex(gl, 0, this.fb[0].tex), bloom: bindTex(gl, 1, b0.tex), time,
       ca: p.ca * (0.4 + f.energy * 2 + this.glitchPulse * 3), bloomAmt: 0.9 * p.bloom, grain: p.grain,
-      glitch: p.glitch * this.glitchPulse, exposure: p.exposure, flash: this.flash * p.glitch, res, pal,
+      glitch: p.glitch * this.glitchPulse, exposure: p.exposure, flash: this.flash * p.flashAmt, scan: p.scan, res, pal,
     });
     this.quad();
   }

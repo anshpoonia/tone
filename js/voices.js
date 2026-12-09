@@ -255,12 +255,12 @@ export function droplet(e, dest) {
 }
 
 // FM bell ("tears in rain" glints): inharmonic ratio 3.5, index decays faster than amplitude.
-export function bell(e, dest, midi, vel = 0.5, pan = 0, when = e.now) {
+export function bell(e, dest, midi, vel = 0.5, pan = 0, when = e.now, index = 2.2) {
   const ctx = e.ctx, hz = midiToHz(midi);
   const car = ctx.createOscillator(), mod = ctx.createOscillator();
   car.frequency.value = hz; mod.frequency.value = hz * 3.5;
   const mg = ctx.createGain();
-  mg.gain.setValueAtTime(hz * 2.2 * vel, when); mg.gain.exponentialRampToValueAtTime(hz * 0.05, when + 1.6);
+  mg.gain.setValueAtTime(hz * index * vel, when); mg.gain.exponentialRampToValueAtTime(hz * 0.05, when + 1.6);
   const g = ctx.createGain();
   g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(0.22 * vel, when + 0.004);
   g.gain.exponentialRampToValueAtTime(0.0001, when + 4);
@@ -268,6 +268,25 @@ export function bell(e, dest, midi, vel = 0.5, pan = 0, when = e.now) {
   mod.connect(mg).connect(car.frequency);
   car.connect(g).connect(p).connect(dest);
   car.start(when); mod.start(when); car.stop(when + 4.1); mod.stop(when + 4.1);
+}
+
+// Kalimba: a warm fundamental plus the short, inharmonic "tine" overtone (~5.9x) of a metal reed.
+export function kalimba(e, dest, midi, vel = 0.5, pan = 0, when = e.now) {
+  const ctx = e.ctx, hz = midiToHz(midi);
+  const p = ctx.createStereoPanner(); p.pan.value = pan;
+  p.connect(dest);
+  const o1 = ctx.createOscillator(); o1.frequency.value = hz;
+  const g1 = ctx.createGain();
+  g1.gain.setValueAtTime(0, when); g1.gain.linearRampToValueAtTime(0.24 * vel, when + 0.006);
+  g1.gain.exponentialRampToValueAtTime(0.0001, when + 2.4);
+  const o2 = ctx.createOscillator(); o2.frequency.value = hz * 5.93;
+  const g2 = ctx.createGain();
+  g2.gain.setValueAtTime(0.09 * vel, when); g2.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+  const o3 = ctx.createOscillator(); o3.frequency.value = hz * 2.01; // soft octave body
+  const g3 = ctx.createGain();
+  g3.gain.setValueAtTime(0.05 * vel, when); g3.gain.exponentialRampToValueAtTime(0.0001, when + 0.9);
+  o1.connect(g1).connect(p); o2.connect(g2).connect(p); o3.connect(g3).connect(p);
+  for (const o of [o1, o2, o3]) { o.start(when); o.stop(when + 2.5); }
 }
 
 // Karplus–Strong plucked string: noise burst circulating in a delay line with averaging.

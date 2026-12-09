@@ -20,10 +20,10 @@ export class Engine {
     this.limiter.threshold.value = -4; this.limiter.knee.value = 0; this.limiter.ratio.value = 20;
     this.limiter.attack.value = 0.002; this.limiter.release.value = 0.12;
     this.master = ctx.createGain(); this.master.gain.value = 0;
-    this.out = ctx.createGain(); // analysis tap of exactly what leaves the speakers
+    this.out = ctx.createGain(); // analysis tap of what we play (pre-volume)
     this.mix.connect(this.carve).connect(this.air).connect(this.comp).connect(this.limiter).connect(this.master);
     this.master.connect(ctx.destination);
-    this.master.connect(this.out);
+    this.limiter.connect(this.out); // tap before the volume knob: visuals keep reacting even at volume 0
 
     // Reverb (convolution with a generated impulse response)
     this.verbIn = ctx.createGain();

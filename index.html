@@ -6,7 +6,7 @@
   <title>ROOMTONE</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-theme="calm">
   <canvas id="gl"></canvas>
 
   <div id="start">
@@ -14,16 +14,21 @@
       <div class="kicker">an always-on room instrument</div>
       <h1>ROOMTONE</h1>
       <p>It listens to the room, watches it if you let it, and answers with a score:
-        ducking under conversation, filling the silences, slowing your voices down
-        20× into a choir tuned to whatever key the room is humming in. The sand on the
-        plate follows the sound like it would on a real speaker.</p>
+        stepping back when people talk, filling the quiet moments, slowing your voices
+        down into a choir tuned to whatever key the room is humming in.</p>
+      <div class="moods">
+        <label><input type="radio" name="mood" value="calm" checked>
+          <b>CALM</b><span>warm desert light, wind, wooden notes, long soft echoes</span></label>
+        <label class="cyb"><input type="radio" name="mood" value="cyber">
+          <b>DYSTOPIAN</b><span>neon rain, sub-bass, black holes, glitches and BRAAAMs</span></label>
+      </div>
       <div class="opts">
         <label><input type="checkbox" id="useMic" checked> Microphone</label>
         <label><input type="checkbox" id="useCam"> Camera</label>
       </div>
       <button id="go">ENTER</button>
-      <div class="keys">D drawer · F fullscreen · H hide HUD · 1–5 atmospheres · Q W E R scenes · T tone generator · Space BRAAAM</div>
-      <div class="warn">Laptop speakers work; headphones off is the point. Strong flashes and glitches.</div>
+      <div class="keys">D controls · F fullscreen · A next atmosphere · S next scene · 1–8 atmospheres · T tone generator · Space BRAAAM</div>
+      <div class="warn">Dystopian moods flash and glitch. The calm ones don't.</div>
     </div>
   </div>
 
