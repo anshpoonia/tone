@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ROOMTONE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div id="start">
+    <div class="card">
+      <div class="kicker">an always-on room instrument</div>
+      <h1>ROOMTONE</h1>
+      <p>It listens to the room, watches it if you let it, and answers with a score:
+        ducking under conversation, filling the silences, slowing your voices down
+        20× into a choir tuned to whatever key the room is humming in. The sand on the
+        plate follows the sound like it would on a real speaker.</p>
+      <div class="opts">
+        <label><input type="checkbox" id="useMic" checked> Microphone</label>
+        <label><input type="checkbox" id="useCam"> Camera</label>
+      </div>
+      <button id="go">ENTER</button>
+      <div class="keys">D drawer · F fullscreen · H hide HUD · 1–5 atmospheres · Q W E R scenes · T tone generator · Space BRAAAM</div>
+      <div class="warn">Laptop speakers work; headphones off is the point. Strong flashes and glitches.</div>
+    </div>
+  </div>
+
+  <div id="hud"></div>
+  <canvas id="chroma" width="240" height="64"></canvas>
+  <div id="err"></div>
+
+  <button id="drawerBtn" aria-label="Open controls">≡</button>
+  <aside id="drawer"><div class="inner"></div></aside>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
