@@ -4,7 +4,7 @@ import { DECK } from './cast.glsl.js';
 
 export const BACK_V = `precision highp float; uniform vec4 uBox; uniform float uAsp; out vec2 vP; void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.; vP=vec2(p.x*uAsp,p.y); gl_Position=vec4(p,.9999,1.); }`;
 
-const HEAD = `${DECK}
+export const HEAD = `${DECK}
 in vec2 vP; uniform float uId,uChroma[12],uBlink,uZoom; uniform vec2 uLook; uniform sampler2D uInk; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
 void put(vec3 c,float t,float id){ oA=vec4(c,t>1.?1.:clamp(t,0.,1.)*.94); oB=vec4(0.,0.,60.,uId+7.+.125*mod(id,7.)); }
 float mir(float x){ return abs(fract(x)*2.-1.); }

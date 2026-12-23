@@ -1,17 +1,17 @@
 // Sculpting: signed distance fields turned into meshes with naive surface nets.
 import { mesh } from './gl.js';
 const { min, max, abs, hypot, sqrt } = Math;
-const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
-const cut = (a, b, k) => -join(-a, b, k);
-const ball = (x, y, z, a, b, c) => { const k0 = hypot(x / a, y / b, z / c), k1 = hypot(x / (a * a), y / (b * b), z / (c * c)); return k1 < 1e-6 ? -min(a, b, c) : (k0 * (k0 - 1)) / k1; };
-const limb = (x, y, z, a, b, r0, r1) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)); return hypot(px - dx * t, py - dy * t, pz - dz * t) - r0 - (r1 - r0) * t; };
-const box = (x, y, z, a, b, c, r) => { const qx = abs(x) - a + r, qy = abs(y) - b + r, qz = abs(z) - c + r; return hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(max(qx, qy, qz), 0) - r; };
+export const clamp = (x, a = 0, b = 1) => min(b, max(a, x)), step = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+export const cut = (a, b, k) => -join(-a, b, k);
+export const ball = (x, y, z, a, b, c) => { const k0 = hypot(x / a, y / b, z / c), k1 = hypot(x / (a * a), y / (b * b), z / (c * c)); return k1 < 1e-6 ? -min(a, b, c) : (k0 * (k0 - 1)) / k1; };
+export const limb = (x, y, z, a, b, r0, r1) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz)); return hypot(px - dx * t, py - dy * t, pz - dz * t) - r0 - (r1 - r0) * t; };
+export const box = (x, y, z, a, b, c, r) => { const qx = abs(x) - a + r, qy = abs(y) - b + r, qz = abs(z) - c + r; return hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(max(qx, qy, qz), 0) - r; };
 
 // Rest pose, in units where the figure stands about 5.6 tall. Arms point down 25 degrees.
 export const REST = { hip: [0.27, 2.5, 0], knee: [0.31, 1.36, 0.02], ankle: [0.33, 0.3, -0.04], pelvis: [0, 2.6, 0], chest: [0, 3.0, 0], neck: [0, 4.02, 0.02], shoulder: [0.5, 3.76, 0], elbow: [1.36, 3.36, 0], wrist: [2.22, 2.96, 0], tip: [2.6, 2.78, 0] };
 
-function body(x0, y, z) {
+export function body(x0, y, z) {
   const x = abs(x0), R = REST; let d;
   // hoodie
   d = limb(x, y, z * 1.22, [0, 2.6, 0], [0, 3.55, 0], 0.4, 0.45);
@@ -33,13 +33,13 @@ function body(x0, y, z) {
 }
 
 // The head lives in its own space, origin at the neck joint.
-function head(x0, y, z) {
+export function head(x0, y, z) {
   const x = abs(x0); let d = ball(x, y - 0.8, z + 0.08, 0.57, 0.63, 0.66); d = join(d, ball(x, y - 0.47, z - 0.14, 0.42, 0.42, 0.43), 0.28);
   d = join(d, limb(x, y, z, [0, -0.2, 0], [0, 0.3, 0], 0.19, 0.2), 0.12);
   d = join(d, limb(x, y, z, [0.08, 0.93, 0.54], [0.42, 0.98, 0.3], 0.05, 0.05), 0.16); // brow
   d = cut(d, ball(x - 0.25, y - 0.72, z - 0.62, 0.2, 0.13, 0.12), 0.08); return d;
 }
-function cans(x0, y, z) {
+export function cans(x0, y, z) {
   const x = abs(x0); let d = max(hypot(y - 0.7, z) - 0.29, abs(x - 0.63) - 0.12); d = join(d, max(hypot(y - 0.7, z) - 0.2, abs(x - 0.76) - 0.07), 0.04) - 0.03;
   const band = hypot(max(abs(hypot(x / 0.96, (y - 0.7) / 1.08) - 0.71) - 0.035, 0), max(abs(z) - 0.1, 0)) - 0.03; return min(d, y > 0.72 ? band : 9);
 }
@@ -67,7 +67,7 @@ export function nets(f, lo, hi, h) {
 }
 
 // Bones: 0 pelvis 1 chest | 2-4 arm +x | 5-7 arm -x | 8-10 leg +x | 11-13 leg -x. Two influences per vertex.
-function weigh(pos) {
+export function weigh(pos) {
   const n = pos.length / 3, bone = new Float32Array(n * 4), S = REST.shoulder, D = [0.9067, -0.4217];
   for (let i = 0; i < n; i++) {
     const x0 = pos[i * 3], y = pos[i * 3 + 1], x = abs(x0), side = x0 > 0 ? 0 : 3; let a = 0, b = 1, w = 0;

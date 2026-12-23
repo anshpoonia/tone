@@ -100,8 +100,10 @@ export class Alien {
   constructor() {
     this.dance = 'sleep'; this.from = 'sleep'; this.blend = 1; this.bones = new Float32Array(ROWS * BONES * 16); this.tubes = new Float32Array(CHAINS * NODES * 4); this.spec = new Float32Array(48);
     this.roots = Array.from({ length: CHAINS }, (_, i) => { const a = (i / (CHAINS - 1) - 0.5) * 3, row = i % 2, sn = Math.sin(a); return { at: [sn * 0.47, 1.16 - 0.22 * Math.abs(sn) - row * 0.14, -0.3 - 0.24 * Math.cos(a)], out: unit([sn * 1.5, 0.75 - row * 0.35, -0.55]), len: 1.95 - 0.35 * Math.abs(sn) + 0.25 * row, r: 0.118 - 0.02 * row }; });
-    this.x = null; this.state = solve(choreograph('sleep', 0)); this.wave = 0;
+    this.own = this.roots; this.x = null; this.state = solve(choreograph('sleep', 0)); this.wave = 0;
   }
+  // Someone else steps into the skeleton: other hair, same dances.
+  become(hair) { this.roots = hair ? hair.map((r) => ({ ...r, out: unit(r.out) })) : this.own; this.x = null; }
   want(name) { if (name === this.dance || !DANCES[name]) return; this.from = this.dance; this.dance = name; this.blend = 0; }
   // Called on every drawn "two", about twelve times a second.
   move(q, energy, dt, spec) {
@@ -113,6 +115,7 @@ export class Alien {
   // Tendrils are ropes with a kick from the head, plus the harmonics of a plucked string on top.
   hang(dt) {
     const H = this.state.m[14], fresh = !this.x; if (fresh) this.x = this.roots.map((r) => Array.from({ length: NODES }, (_, i) => { const p = point(H, add(r.at, r.out, (r.len * i) / (NODES - 1))); return { p, q: p }; }));
+    if (this.roots !== this.own) return this.hair(fresh, dt);
     const steps = fresh ? 40 : Math.max(1, Math.min(6, Math.round(dt * 60))), h = 1 / 60, was = this.H ?? H;
     for (let s = 1; s <= steps; s++) this.roots.forEach((r, c) => {
       const chain = this.x[c], seg = r.len / (NODES - 1), a = lerp3(point(was, r.at), point(H, r.at), s / steps), o = unit(lerp3(dir(was, r.out), dir(H, r.out), s / steps));
@@ -128,6 +131,20 @@ export class Alien {
         for (let h2 = 1; h2 <= 4; h2++) w += this.spec[(c * 3 + h2 * 7) % 44] * 0.13 * Math.sin(h2 * Math.PI * s) * Math.cos(this.wave * (5 + 6 * h2) + c) / Math.sqrt(h2);
         const p = add(chain[i].p, side, w); this.tubes.set([...p, r.r * (1 - 0.72 * s ** 1.4)], k); k += 4;
       }
+    });
+  }
+  // Hair of the others. hold: 1 is a spike, 0 is a rope. band: the note that makes it stand up.
+  hair(fresh, dt) {
+    const n = fresh ? 30 : Math.max(1, Math.min(6, Math.round(dt * 60))), h = 1 / 60; let k = 0;
+    this.roots.forEach((r, c) => {
+      const M = this.state.m[r.bone ?? 14], chain = this.x[c], seg = r.len / (NODES - 1), a = point(M, r.at), o = unit(dir(M, r.out)), stiff = r.hold * r.hold;
+      for (let s = 0; s < n; s++) {
+        for (let i = 2; i < NODES; i++) { const p = chain[i], v = sub(p.p, p.q); p.q = p.p; p.p = add(add(p.p, v, 0.93), [0, r.fall, 0], h * h); p.p = lerp3(p.p, add(a, o, seg * i), stiff * (1 - (0.7 * i) / NODES)); }
+        chain[0].p = a; chain[1].p = add(a, o, seg); for (let it = 0; it < 4; it++) for (let i = 2; i < NODES; i++) { const A = chain[i - 1], B = chain[i], d = sub(B.p, A.p), l = len(d) || 1e-4, e = (l - seg) / l; if (i > 2) { A.p = add(A.p, d, e * 0.5); B.p = add(B.p, d, -e * 0.5); } else B.p = add(B.p, d, -e); }
+        if (r.bone !== undefined) for (let i = 3; i < NODES; i++) if (chain[i].p[1] < 0.1) chain[i].p = [chain[i].p[0], 0.1, chain[i].p[2]];
+      }
+      const e = this.spec[r.band % 48], grow = r.hold > 0.95 ? 0.45 + 0.95 * e * e + 0.25 * e : 1;
+      for (let i = 0; i < NODES; i++) { const s = i / (NODES - 1), side = unit(cross(sub(chain[Math.min(NODES - 1, i + 1)].p, chain[Math.max(0, i - 1)].p), [0.2, 0.3, 1])), w = r.hold > 0.95 ? 0 : 0.16 * e * Math.sin(2 * Math.PI * s + c) * Math.cos(this.wave * 11 + c) * s; const p = add(lerp3(a, chain[i].p, grow), side, w); this.tubes.set([...p, r.r * (r.r < 0.05 ? (i > 11 ? 2.4 : 1) : 1 - 0.72 * s ** 1.4)], k); k += 4; }
     });
   }
 }

@@ -88,6 +88,50 @@ average spectrum. Music that never pauses still leaves a page every four minutes
 | Afterglow | house | coral, violet, warm blue | side step |
 | Overdrive | EDM | everything, on black | jumps |
 
+## Volume two: themes
+The comic stays as it is, down to the pixel. Everything new stands next to it.
+
+A theme is not a colour filter. Each one needs its own material, its own kind of
+motion and its own way of answering a drop. All of them hear the same ear and share
+the same clock, and turning to another theme is turning a page.
+
+| Theme | Made of | Moves | A drop is | At home with |
+|---|---|---|---|---|
+| Comic | ink, dots, paper | on twos, in cuts | impact frames and a splash page | everything |
+| Ink | wet pigment on rice paper | slowly, by itself, no cuts | there is none, it swells | classical, piano, ambient |
+| Laser | light and smoke in a dark room | snaps to the beat, sweeps between | strobe, every beam opens | techno, house, EDM |
+| Chrome | liquid metal under studio lights | smooth, heavy, sixty times a second | the lights slam on, the metal splashes | hip hop, pop, disco |
+| Space | gravity, sand, distance | camera drifts, never cuts fast | a shock wave through everything | alt rock, trap, long mixes |
+
+### What is real in them
+- **Ink:** pigments multiply like filters, pool at the wet edge and settle in the
+  paper's grain. The mountains are a recording: the ridge is the loudness of the last
+  minute and a half, scrolling past. Koi swim with the travelling wave that real fish use.
+- **Laser:** a beam is only visible because smoke scatters it, so every beam and sheet
+  is multiplied by drifting smoke, and shines brighter when it points at you (forward
+  scattering). The sheets are ruled surfaces: straight lines from one point to a curve,
+  and the curve is the waveform.
+- **Chrome:** a mirror has no colour, only surroundings. The studio lights are the
+  equalizer, so the reflections are the music.
+- **Space:** light is bent around the black hole by integrating its path, and the side of
+  the disc that turns towards you is brighter (Doppler beaming). Kicks travel through the
+  sand as rings, at a finite speed.
+
+### Characters
+The same skeleton, so everyone knows every dance: the alien, Bones (skull, equalizer
+mohawk), Channel (a television for a head, its face is a scope), Major Tom's lost
+cousin Cosmo (the visor reflects the spectrum) and Grim (horns, fangs, fur).
+
+### Controls
+One grammar for everything: **a letter alone means next, letter + number means that
+one, letter + 0 means let it decide.** T for theme, A for animation, C for character,
+E for style. Space opens *the wall*: every animation of the theme alive at once, each
+in its own panel. Click one and it takes over the page.
+
+Tap for next, hold to see the numbered choices, or tap and then press the number: all
+three work, because nobody reads instructions at a party. Left to itself the show stays
+a comic. Only calm music without drums goes to the ink.
+
 ## How it was checked
 All of it silently, with nine songs synthesized for the purpose (one per genre), each
 also in a version degraded to sound like a laptop microphone in a room.
@@ -102,6 +146,17 @@ also in a version degraded to sound like a laptop microphone in a room.
   styles were tuned on the same nine songs, so real music will surprise it more often.
 - Seventeen minutes of songs back to back: no errors, steady memory.
 - The app's audio output measured exactly zero.
+
+### Volume two
+- **The comic did not change.** The first version and this one ran side by side on the
+  same nine songs (and one of them again, recorded in a noisy room) with the same dice. All 115 pairs of frames were identical, pixel for
+  pixel, and the print style changed at the same second in both. (For the classical song
+  the theme was fixed to Comic, because left to itself it now goes to the ink.)
+- **Whole evenings, faster than real time:** songs, silences and commands in a row.
+  Classical went to the ink by itself and the next techno song brought the comic back.
+- **Cost:** at 1833 x 1146 every animation took between 2 and 14 ms per frame on the
+  laptop it was built on. A 60 Hz screen allows 16.6.
+- **Not checked:** Safari, Firefox, a real phone, and a real room with real speakers.
 
 ## Things considered and dropped
 - *City skylines*: asked not to, and they say nothing about sound.
