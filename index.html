@@ -1,43 +1,29 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ROOMTONE</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Halftone</title>
+  <meta name="description" content="A comic book that draws itself from whatever music is playing in the room.">
+  <meta name="theme-color" content="#0d0716">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%236a2bd9'/%3E%3Cellipse cx='16' cy='17' rx='10' ry='11' fill='%2339e0c8' stroke='%230d0716' stroke-width='2'/%3E%3Cellipse cx='11.5' cy='17' rx='3.6' ry='2.6' fill='%23fff3d6' stroke='%230d0716' stroke-width='1.4' transform='rotate(20 11.5 17)'/%3E%3Cellipse cx='20.5' cy='17' rx='3.6' ry='2.6' fill='%23fff3d6' stroke='%230d0716' stroke-width='1.4' transform='rotate(-20 20.5 17)'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-theme="calm">
-  <canvas id="gl"></canvas>
+<body class="closed loading">
+  <canvas id="page" aria-label="A comic book drawn live from the music"></canvas>
 
-  <div id="start">
-    <div class="card">
-      <div class="kicker">an always-on room instrument</div>
-      <h1>ROOMTONE</h1>
-      <p>It listens to the room, watches it if you let it, and answers with a score:
-        stepping back when people talk, filling the quiet moments, slowing your voices
-        down into a choir tuned to whatever key the room is humming in.</p>
-      <div class="moods">
-        <label><input type="radio" name="mood" value="calm" checked>
-          <b>CALM</b><span>warm desert light, wind, wooden notes, long soft echoes</span></label>
-        <label class="cyb"><input type="radio" name="mood" value="cyber">
-          <b>DYSTOPIAN</b><span>neon rain, sub-bass, black holes, glitches and BRAAAMs</span></label>
-      </div>
-      <div class="opts">
-        <label><input type="checkbox" id="useMic" checked> Microphone</label>
-        <label><input type="checkbox" id="useCam"> Camera</label>
-      </div>
-      <button id="go">ENTER</button>
-      <div class="keys">D controls · F fullscreen · A next atmosphere · S next scene · 1–8 atmospheres · T tone generator · Space BRAAAM</div>
-      <div class="warn">Dystopian moods flash and glitch. The calm ones don't.</div>
+  <main id="cover">
+    <h1><span>Halftone</span></h1>
+    <p>A comic that draws itself from whatever is playing.<br>It listens. It never makes a sound.</p>
+    <div class="go">
+      <button id="listen">Wake it up</button>
+      <button id="share" class="plain">or listen to a browser tab</button>
     </div>
-  </div>
+    <p id="oops" role="alert" hidden></p>
+  </main>
 
-  <div id="hud"></div>
-  <canvas id="chroma" width="240" height="64"></canvas>
-  <div id="err"></div>
-
-  <button id="drawerBtn" aria-label="Open controls">≡</button>
-  <aside id="drawer"><div class="inner"></div></aside>
+  <button id="handle" aria-label="Open the sidebar" aria-controls="drawer" aria-expanded="false"><i></i><i></i><i></i></button>
+  <aside id="drawer" aria-label="Settings"></aside>
 
   <script type="module" src="js/main.js"></script>
 </body>
